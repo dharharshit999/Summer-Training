@@ -2,7 +2,9 @@ import streamlit as st
 import pandas as pd
 import pickle
 import base64
+import plotly.express as px
 import plotly.graph_objects as go
+import plotly.io as pio
 
 # -----------------------------
 # Page Config
@@ -10,6 +12,52 @@ import plotly.graph_objects as go
 st.set_page_config(
     page_title="F1 Race Intelligence Platform", page_icon="🏎️", layout="wide"
 )
+
+# -----------------------------
+# F1 Palette
+# -----------------------------
+F1_RED = "#E10600"
+F1_RED_DARK = "#9F0400"
+CARBON = "#0B0B10"
+CARBON_2 = "#15151E"
+SILVER = "#C8CDD0"
+
+# -----------------------------
+# Global Plotly theme (carbon + F1 red)
+# -----------------------------
+pio.templates["f1_racing"] = go.layout.Template(
+    layout=dict(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(13,13,20,0.55)",
+        font=dict(family="Titillium Web, Segoe UI, sans-serif", color="#EDEDED"),
+        colorway=[F1_RED, "#FFFFFF", "#8C8C9A", "#FF5A4D", SILVER],
+        title=dict(font=dict(color="#FFFFFF", size=18)),
+        legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(color="#EDEDED")),
+        xaxis=dict(
+            gridcolor="rgba(255,255,255,0.08)",
+            zerolinecolor="rgba(255,255,255,0.14)",
+            linecolor="rgba(255,255,255,0.20)",
+        ),
+        yaxis=dict(
+            gridcolor="rgba(255,255,255,0.08)",
+            zerolinecolor="rgba(255,255,255,0.14)",
+            linecolor="rgba(255,255,255,0.20)",
+        ),
+        polar=dict(
+            bgcolor="rgba(0,0,0,0)",
+            radialaxis=dict(
+                gridcolor="rgba(255,255,255,0.12)",
+                linecolor="rgba(255,255,255,0.20)",
+            ),
+            angularaxis=dict(
+                gridcolor="rgba(255,255,255,0.12)",
+                linecolor="rgba(255,255,255,0.20)",
+            ),
+        ),
+    )
+)
+
+pio.templates.default = "plotly_dark+f1_racing"
 
 
 # -----------------------------
@@ -75,76 +123,360 @@ def play_sound(sound_file):
 set_video_background(r"F1 Intro.mp4")
 
 # -----------------------------
-# Title
+# Theme Helpers
 # -----------------------------
-col1, col2 = st.columns([1, 8], gap="small")
-with col1:
-    st.markdown("<div style='padding-top: 14px;'></div>", unsafe_allow_html=True)
-    st.image(
-        r"pngtree-a-sleek-red-formula-1-race-car-with-low-profile-design-png-image_15491155.png",
-        width=120,
-    )
-with col2:
+def b64_file(path):
+    with open(path, "rb") as f:
+        return base64.b64encode(f.read()).decode()
+
+
+def inject_f1_theme():
     st.markdown(
-        "<h1 style='margin:0; color:#ffffff; line-height:1.1;'>Formula 1 Race Intelligence Platform</h1>",
+        """
+        <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Titillium+Web:ital,wght@0,300;0,400;0,600;0,700;0,900;1,600;1,700&display=swap');
+
+        :root {
+            --f1-red: #E10600;
+            --f1-red-dark: #9F0400;
+            --carbon: #0B0B10;
+            --carbon-2: #15151E;
+            --silver: #C8CDD0;
+        }
+
+        html, body, .stApp, [class*="css"] {
+            font-family: 'Titillium Web', 'Segoe UI', sans-serif;
+        }
+
+        /* Carbon-fibre backdrop over the intro video */
+        .stApp {
+            background:
+                radial-gradient(circle at 78% 0%, rgba(225,6,0,0.20), transparent 42%),
+                linear-gradient(180deg, rgba(8,8,13,0.90) 0%, rgba(13,13,20,0.84) 45%, rgba(6,6,10,0.93) 100%);
+            color: #EDEDED;
+            backdrop-filter: blur(3px);
+        }
+
+        /* Top race stripe */
+        .stApp::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            height: 6px;
+            background: linear-gradient(90deg, var(--f1-red) 0 55%, #ffffff 55% 60%, var(--carbon) 60% 100%);
+            z-index: 9999;
+        }
+
+        [data-testid="stHeader"] { background: transparent; }
+        [data-testid="stToolbar"] { right: 1rem; }
+        [data-testid="stMainBlockContainer"] { padding-top: 2.6rem; max-width: 1500px; }
+
+        /* Headings */
+        .stApp h1, .stApp h2, .stApp h3, .stApp h4 {
+            font-family: 'Orbitron', 'Titillium Web', sans-serif;
+            color: #ffffff !important;
+            letter-spacing: .02em;
+        }
+        .stApp h2 {
+            text-transform: uppercase;
+            font-style: italic;
+            font-weight: 800;
+            border-left: 8px solid var(--f1-red);
+            padding: 6px 0 6px 16px;
+            background: linear-gradient(90deg, rgba(225,6,0,.18), transparent 70%);
+            border-radius: 4px;
+            text-shadow: 0 3px 12px rgba(0,0,0,.65);
+            margin-top: .6rem;
+        }
+        .stApp h3 {
+            text-transform: uppercase;
+            font-style: italic;
+            border-bottom: 2px solid var(--f1-red);
+            display: inline-block;
+            padding-bottom: 4px;
+        }
+        .stApp h4 { text-transform: uppercase; letter-spacing: .08em; }
+
+        /* Sidebar = race control tower */
+        [data-testid="stSidebar"] {
+            background: linear-gradient(180deg, #07070B 0%, #15151E 45%, #07070B 100%);
+            border-right: 2px solid var(--f1-red);
+            box-shadow: 10px 0 34px rgba(0,0,0,.65);
+        }
+        [data-testid="stSidebar"]::before {
+            content: "";
+            display: block;
+            height: 10px;
+            margin: -1rem -1rem 1rem -1rem;
+            background-image:
+                linear-gradient(45deg, #fff 25%, transparent 25%, transparent 75%, #fff 75%),
+                linear-gradient(45deg, #fff 25%, transparent 25%, transparent 75%, #fff 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 10px 10px;
+            opacity: .22;
+        }
+        [data-testid="stSidebar"] [data-testid="stImage"] { text-align: center; }
+        [data-testid="stSidebar"] .stButton > button {
+            width: 100%;
+            background: linear-gradient(90deg, rgba(225,6,0,.16), rgba(255,255,255,.03));
+            border: 1px solid rgba(255,255,255,.10);
+            border-left: 4px solid var(--f1-red);
+            border-radius: 6px;
+            color: #F2F2F2;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            text-align: left;
+            padding: .55rem .8rem;
+            box-shadow: none;
+            transition: all .18s ease;
+        }
+        [data-testid="stSidebar"] .stButton > button:hover {
+            background: linear-gradient(90deg, var(--f1-red), #FF3B2E);
+            border-color: var(--f1-red);
+            color: #ffffff;
+            transform: translateX(4px);
+            box-shadow: 0 8px 22px rgba(225,6,0,.45);
+        }
+
+        /* Main buttons */
+        .stButton > button, .stLinkButton > a {
+            background: linear-gradient(100deg, #E10600 0%, #FF3325 55%, #9F0400 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 3px;
+            font-family: 'Titillium Web', sans-serif;
+            font-weight: 800;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            padding: .7rem 1rem;
+            box-shadow: 0 10px 24px rgba(225,6,0,.35), inset 0 0 0 1px rgba(255,255,255,.08);
+            transition: all .18s ease;
+        }
+        .stButton > button:hover, .stLinkButton > a:hover {
+            transform: translateY(-2px);
+            color: #ffffff;
+            box-shadow: 0 0 26px rgba(225,6,0,.65), inset 0 0 0 1px rgba(255,255,255,.18);
+        }
+
+        /* Metric cards */
+        [data-testid="stMetric"] {
+            background: linear-gradient(160deg, rgba(31,31,43,.96), rgba(9,9,14,.96));
+            border: 1px solid rgba(255,255,255,.08);
+            border-top: 3px solid var(--f1-red);
+            border-radius: 8px;
+            padding: 14px 18px;
+            box-shadow: 0 12px 26px rgba(0,0,0,.42);
+        }
+        [data-testid="stMetricLabel"] p {
+            color: var(--silver) !important;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            font-size: .78rem !important;
+        }
+        [data-testid="stMetricValue"] {
+            font-family: 'Orbitron', sans-serif;
+            color: #ffffff;
+            text-shadow: 0 2px 10px rgba(225,6,0,.35);
+        }
+
+        /* Inputs */
+        [data-baseweb="select"] > div {
+            background: #101017 !important;
+            border: 1px solid rgba(255,255,255,.14) !important;
+            border-radius: 6px !important;
+            color: #EDEDED !important;
+        }
+        [data-baseweb="select"] > div:hover { border-color: var(--f1-red) !important; }
+        [data-baseweb="popover"], [data-baseweb="menu"] { background: #101017 !important; }
+        [data-baseweb="menu"] li:hover { background: rgba(225,6,0,.25) !important; }
+        .stSlider [role="slider"] {
+            background: var(--f1-red) !important;
+            box-shadow: 0 0 0 4px rgba(225,6,0,.20) !important;
+        }
+        .stSlider [data-baseweb="slider"] > div > div { background: rgba(255,255,255,.12) !important; }
+        .stTextInput input {
+            background: #101017 !important;
+            color: #EDEDED !important;
+            border: 1px solid rgba(255,255,255,.14) !important;
+            border-radius: 6px !important;
+        }
+        .stTextInput input:focus { border-color: var(--f1-red) !important; }
+
+        /* Expanders, alerts, tables, progress */
+        [data-testid="stExpander"] {
+            background: rgba(16,16,23,.85) !important;
+            border: 1px solid rgba(255,255,255,.08) !important;
+            border-left: 3px solid var(--f1-red) !important;
+            border-radius: 6px !important;
+        }
+        [data-testid="stAlert"] {
+            border-radius: 6px !important;
+            border-left: 5px solid var(--f1-red);
+            background: rgba(20,20,28,.92) !important;
+            backdrop-filter: blur(6px);
+        }
+        [data-testid="stAlertContainer"] {
+            background: rgba(20,20,28,.92) !important;
+            color: #E6E9EE !important;
+        }
+        [data-testid="stDataFrame"] {
+            border: 1px solid rgba(255,255,255,.08);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .stProgress > div > div > div > div {
+            background-image: linear-gradient(90deg, var(--f1-red), #FF5A4D) !important;
+        }
+        hr { border-color: rgba(255,255,255,.08); }
+
+        /* Checkered divider */
+        .f1-divider {
+            height: 10px;
+            margin: 18px 0 26px 0;
+            background-image:
+                linear-gradient(45deg, #fff 25%, transparent 25%, transparent 75%, #fff 75%),
+                linear-gradient(45deg, #fff 25%, transparent 25%, transparent 75%, #fff 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 10px 10px;
+            opacity: .30;
+            border-radius: 2px;
+        }
+
+        /* Hero banner */
+        .f1-hero {
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            gap: 22px;
+            padding: 22px 28px;
+            margin: 8px 0 18px 0;
+            border-radius: 12px;
+            background:
+                linear-gradient(100deg, rgba(225,6,0,.92) 0%, rgba(159,4,0,.88) 34%, rgba(10,10,15,.94) 34.2%, rgba(21,21,30,.96) 100%);
+            border: 1px solid rgba(255,255,255,.10);
+            box-shadow: 0 20px 44px rgba(0,0,0,.50);
+        }
+        .f1-hero::after {
+            content: "";
+            position: absolute;
+            right: -40px;
+            top: -40px;
+            width: 260px;
+            height: 260px;
+            background-image:
+                linear-gradient(45deg, #fff 25%, transparent 25%, transparent 75%, #fff 75%),
+                linear-gradient(45deg, #fff 25%, transparent 25%, transparent 75%, #fff 75%);
+            background-size: 28px 28px;
+            background-position: 0 0, 14px 14px;
+            opacity: .05;
+            transform: rotate(12deg);
+        }
+        .f1-hero img {
+            height: 88px;
+            filter: drop-shadow(0 8px 18px rgba(0,0,0,.60));
+        }
+        .f1-hero h1 {
+            margin: 0;
+            font-size: clamp(1.3rem, 3vw, 2.4rem);
+            line-height: 1.05;
+            font-style: italic;
+            text-transform: uppercase;
+        }
+        .f1-hero p {
+            margin: .35rem 0 0 0;
+            color: #EFC9C6;
+            text-transform: uppercase;
+            letter-spacing: .22em;
+            font-size: .72rem;
+            font-weight: 700;
+        }
+        .f1-badge {
+            margin-left: auto;
+            background: #0B0B10;
+            border: 1px solid rgba(255,255,255,.18);
+            color: #ffffff;
+            font-family: 'Orbitron', sans-serif;
+            font-size: .70rem;
+            letter-spacing: .16em;
+            padding: .5rem .85rem;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .f1-badge span { color: var(--f1-red); }
+
+        /* Home feature cards */
+        .f1-card {
+            background: linear-gradient(160deg, rgba(27,27,38,.96), rgba(9,9,14,.97));
+            border: 1px solid rgba(255,255,255,.08);
+            border-top: 3px solid var(--f1-red);
+            border-radius: 10px;
+            padding: 20px;
+            height: 100%;
+            box-shadow: 0 14px 30px rgba(0,0,0,.40);
+            transition: transform .18s ease, box-shadow .18s ease;
+        }
+        .f1-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 18px 36px rgba(225,6,0,.28);
+        }
+        .f1-card .f1-card-icon { font-size: 1.6rem; }
+        .f1-card h4 { margin: .5rem 0 .4rem 0; font-size: 1rem; }
+        .f1-card p { margin: 0; color: #B9BEC7; font-size: .9rem; line-height: 1.55; }
+        .f1-eyebrow {
+            color: var(--f1-red);
+            font-weight: 800;
+            letter-spacing: .22em;
+            text-transform: uppercase;
+            font-size: .74rem;
+        }
+
+        @media (max-width: 720px) {
+            .f1-hero { flex-direction: column; text-align: center; }
+            .f1-badge { margin-left: 0; }
+        }
+        </style>
+        """,
         unsafe_allow_html=True,
     )
 
-st.markdown("---")
 
+inject_f1_theme()
+
+# -----------------------------
+# Hero Banner
+# -----------------------------
+hero_img = b64_file(
+    r"pngtree-a-sleek-red-formula-1-race-car-with-low-profile-design-png-image_15491155.png"
+)
 st.markdown(
-    """
-    <style>
-    .stApp {
-        background: rgba(0, 0, 0, 0.22);
-        color: #ffffff;
-        backdrop-filter: blur(4px);
-    }
-    [data-testid="stSidebar"] {
-        background: rgba(0, 0, 0, 0.45);
-        color: #ffffff;
-        padding: 1rem;
-        border-right: 1px solid rgba(255,255,255,0.08);
-        backdrop-filter: blur(6px);
-    }
-    .stSidebar .stButton>button, .stButton>button {
-        background: #e10600;
-        color: #ffffff;
-        border-radius: 14px;
-        border: 1px solid #c10000;
-        padding: 0.75rem 1rem;
-        min-width: 12rem;
-        font-weight: 700;
-        box-shadow: 0 8px 20px rgba(225,16,0,0.35);
-    }
-    .stSidebar .stButton>button:hover {
-        background: #c10000;
-    }
-    .stSidebar .css-1d391kg {
-        color: #ffffff;
-    }
-    .stTextInput>div>input, .stTextInput>div>textarea {
-        background: rgba(20, 20, 20, 0.85);
-        color: #ffffff;
-        border: 1px solid #e10600;
-    }
-    .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4 {
-        color: #ffffff;
-    }
-    </style>
+    f"""
+    <div class="f1-hero">
+        <img src="data:image/png;base64,{hero_img}" alt="Formula 1 car">
+        <div>
+            <h1>Formula 1<br>Race Intelligence</h1>
+            <p>Lights out &amp; away we go — data-driven race strategy</p>
+        </div>
+        <div class="f1-badge">SEASON <span>2026</span> · TELEMETRY LIVE</div>
+    </div>
     """,
     unsafe_allow_html=True,
 )
+
+st.markdown('<div class="f1-divider"></div>', unsafe_allow_html=True)
 
 if "page" not in st.session_state:
     st.session_state.page = "HOME"
 
 st.sidebar.image(
     r"New_era_F1_logo.png",
-    width=260,
+    width=250,
 )
 st.sidebar.markdown(
-    '<div style="font-size:18px; font-weight:700; letter-spacing:0.02em; text-transform:uppercase; color:#ffffff; margin-top:1rem;">NAVIGATION</div>',
+    '<div class="f1-eyebrow">Race Control</div>'
+    '<div style="font-size:18px; font-weight:800; font-style:italic; letter-spacing:0.10em; '
+    'text-transform:uppercase; color:#ffffff; margin-top:.15rem;">Navigation</div>',
     unsafe_allow_html=True,
 )
 
@@ -170,36 +502,54 @@ page = st.session_state.page
 
 if page == "HOME":
 
-    st.header("🏁 WELCOME TO F1 RACE INTELLIGENCE")
-
     st.markdown(
-        """
-        <div style="background: rgba(0, 0, 0, 0.45); padding: 28px; border-radius: 24px; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 18px 40px rgba(0,0,0,0.35); font-family: 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;">
-            <h2 style="margin-bottom: 16px; color: #ffffff; letter-spacing: 1px; font-weight: 700;">F1 Race Intelligence, reimagined.</h2>
-            <p style="margin-bottom: 18px; color: #d8d8d8; font-size: 16px; line-height: 1.8;">A premium platform built to transform race data into sleek, actionable insights for every F1 weekend.</p>
-            <ul style="margin-left: 22px; color: #f2f2f2; line-height: 2; list-style: none; padding: 0;">
-                <li style="margin-bottom: 10px;">✨ <strong>Predict race winners</strong> with fast, data-driven intelligence.</li>
-                <li style="margin-bottom: 10px;">🥉 <strong>Forecast podium finishes</strong> with real-time model confidence.</li>
-                <li style="margin-bottom: 10px;">🔟 <strong>Estimate Top 10 outcomes</strong> using modern machine learning insights.</li>
-                <li style="margin-bottom: 10px;">📊 <strong>Compare drivers and analyze performance</strong> with dynamic charts and stats.</li>
-            </ul>
-        </div>
-        """,
+        '<div class="f1-eyebrow">Round 01 · Race Weekend</div>'
+        '<h2 style="margin-top:.25rem;">Welcome to the Grid</h2>',
         unsafe_allow_html=True,
     )
 
     st.markdown(
         """
-        <div style="margin-top: 20px; padding: 22px; border-radius: 20px; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255,255,255,0.08); font-family: 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;">
-            <h4 style="margin-bottom: 12px; color: #ffffff; letter-spacing: 0.5px;">Start here</h4>
-            <p style="margin: 0; color: #c8c8c8; font-size: 15px;">Use the sleek left-side navigation to jump into prediction modules, driver analysis, and comparison tools.</p>
+        <div style="background: linear-gradient(150deg, rgba(27,27,38,.96), rgba(9,9,14,.97));
+                    padding: 26px 28px; border-radius: 12px;
+                    border: 1px solid rgba(255,255,255,.08);
+                    border-left: 4px solid #E10600;
+                    box-shadow: 0 18px 40px rgba(0,0,0,.45);">
+            <h3 style="margin: 0 0 10px 0; color:#ffffff; font-style: italic; text-transform: uppercase;">F1 Race Intelligence, reimagined.</h3>
+            <p style="margin: 0; color:#C3C8D1; font-size: 16px; line-height: 1.8;">
+                A premium race-strategy platform that turns raw Formula 1 data into
+                predictive intelligence for every lights-out moment — winners, podiums,
+                points finishes and head-to-head driver duels.
+            </p>
         </div>
         """,
         unsafe_allow_html=True,
     )
+
+    st.markdown("<div style='height:18px'></div>", unsafe_allow_html=True)
+
+    cards = [
+        ("🏆", "Winner Prediction", "Call the race winner with a model-backed probability gauge."),
+        ("🥉", "Podium Forecast", "Project who sprays the champagne with podium confidence."),
+        ("🔟", "Top 10 Radar", "See which drivers are predicted to bank points."),
+        ("📊", "Driver Insights", "Analyse form and compare team-mates on the charts."),
+    ]
+
+    card_cols = st.columns(4)
+    for col, (icon, title, text) in zip(card_cols, cards):
+        col.markdown(
+            '<div class="f1-card">'
+            f'<div class="f1-card-icon">{icon}</div>'
+            f'<h4>{title}</h4>'
+            f'<p>{text}</p>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+
+    st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
 
     st.info(
-        "🚀 Choose a module from the sidebar to begin your F1 intelligence journey."
+        "🚦 Choose a module from Race Control on the left to begin your F1 intelligence journey."
     )
 
 # =====================================================
@@ -717,7 +1067,7 @@ elif page == "TOP 10 PREDICTION":
 
     round_number = race_row["round"]
 
-    grid = st.slider("� Grid Position", 1, 20, 1, key="top10_grid")
+    grid = st.slider("🏁 Grid Position", 1, 20, 1, key="top10_grid")
 
     predict = st.button("PREDICT TOP 10", use_container_width=True, key="top10_button")
 
@@ -1220,8 +1570,6 @@ elif page == "DRIVER COMPARISON":
 # EXTRA ANALYTICS (ADD BELOW DRIVER PERFORMANCE)
 # =====================================================
 
-import plotly.express as px
-
 if page == "DRIVER PERFORMANCE ANALYSIS" and "driver_df" in locals():
 
     st.divider()
@@ -1288,8 +1636,6 @@ if page == "DRIVER PERFORMANCE ANALYSIS" and "driver_df" in locals():
 # EXTRA COMPARISON CHARTS (ADD BELOW DRIVER COMPARISON)
 # =====================================================
 
-import plotly.graph_objects as go
-
 if page == "DRIVER COMPARISON":
 
     st.divider()
@@ -1311,6 +1657,9 @@ if page == "DRIVER COMPARISON":
             theta=radar_categories,
             fill="toself",
             name=driver1,
+            line=dict(color=F1_RED, width=2),
+            fillcolor="rgba(225,6,0,0.28)",
+            marker=dict(color=F1_RED),
         )
     )
 
@@ -1325,6 +1674,9 @@ if page == "DRIVER COMPARISON":
             theta=radar_categories,
             fill="toself",
             name=driver2,
+            line=dict(color="#FFFFFF", width=2),
+            fillcolor="rgba(255,255,255,0.14)",
+            marker=dict(color="#FFFFFF"),
         )
     )
 
@@ -1356,6 +1708,16 @@ if page == "DRIVER COMPARISON":
         y=[driver1, driver2],
         barmode="group",
         title="Head-to-Head Statistics",
+        color_discrete_sequence=[F1_RED, "#FFFFFF"],
     )
 
     st.plotly_chart(fig, use_container_width=True)
+
+# =====================================================
+# FOOTER
+# =====================================================
+st.markdown('<div class="f1-divider"></div>', unsafe_allow_html=True)
+st.caption(
+    "🏁 F1 Race Intelligence Platform · Summer Training Major Project · "
+    "Unofficial fan project — not affiliated with Formula 1."
+)
